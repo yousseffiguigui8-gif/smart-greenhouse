@@ -12,6 +12,7 @@ public class EnvoiTCP implements Runnable {
     private FileEvents file;
     private String adresseServeur;
     private int port;
+    private Scenario scenario;
 
     public EnvoiTCP(String IDserre, String nom, String site, double surface,
             FileEvents file, String adresseServeur, int port) {
@@ -24,12 +25,16 @@ public class EnvoiTCP implements Runnable {
         this.port = port;
     }
 
+    public void setScenario(Scenario scenario) {
+        this.scenario = scenario;
+    }
+
     @Override
     public void run() {
         try {
             Socket socket = new Socket(adresseServeur, port);
             PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
-            System.out.println("[TCP] Connected au serveur " + adresseServeur + ":" + port
+            System.out.println("TCP; Connected au serveur " + adresseServeur + ":" + port
             );
 
             String identification = "IDENTIFICATION;" + IDserre + ";" + nom + ";" + site + ";" + surface;
@@ -37,11 +42,14 @@ public class EnvoiTCP implements Runnable {
             System.out.println("[TCP] Envoye : " + identification);
             while (true) {
                 String event = file.retirer();
+                while (scenario != null && scenario.isCoupure()) {
+                    Thread.sleep(500);
+                }
                 out.println(event);
-                System.out.println("[TCP] Envoye : " + event);
+                System.out.println("TCP Envoye : " + event);
             }
         } catch (Exception e) {
-            System.out.println("[TCP] error " + e.getMessage());
+            System.out.println("TCP error " + e.getMessage());
         }
     }
 
