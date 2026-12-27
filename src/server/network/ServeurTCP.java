@@ -1,46 +1,73 @@
 package server.network;
 
+import common.interfaces.GestionDonnees;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.Set;
+import java.util.concurrent.*;
 
-public class ServeurTCP implements Runnable {
+public class ServeurTCP implements Runnable, AutoCloseable {
+    private final ServerSocket serveur;
+    private final GestionActivite activite;
+    private final GestionDonnees gestion;
+    private final ExecutorService pool;
+    private final Set<Socket> clients = ConcurrentHashMap.newKeySet();
 
-    private final int port;
-    private final int nombreThreads;
-
-    public ServeurTCP(Config config) {
-        this.port = config.getPortTCP();
-        this.nombreThreads = config.getThreadPoolSize();
+    public ServeurTCP(Config config, GestionActivite activite, GestionDonnees gestion)
+            throws IOException {
+        this.activite = activite;
+        this.gestion = gestion;
+        int n = config.getThreadPoolSize();
+        // Chaque connexion reste ouverte. On refuse le surplus au lieu de le laisser en attente.
+        pool = new ThreadPoolExecutor(n, n, 0, TimeUnit.SECONDS, new SynchronousQueue<>());
+        serveur = new ServerSocket(config.getPortTCP());
     }
 
     @Override
     public void run() {
-
-        ExecutorService pool =
-            Executors.newFixedThreadPool(nombreThreads);
-
-        try (ServerSocket serveur = new ServerSocket(port)) {
-
-            System.out.println("Serveur TCP démarré sur le port " + port);
-
-            while (true) {
-
+        System.out.println("TCP sur le port " + serveur.getLocalPort());
+        try {
+            while (!serveur.isClosed()) {
                 Socket client = serveur.accept();
-
-                System.out.println("Connexion de "
-                    + client.getRemoteSocketAddress());
-
-                pool.execute(new ClientHandler(client));
+                clients.add(client);
+                try {
+                    pool.execute(() -> {
+                        try {
+                            new ClientHandler(client, activite, gestion).run();
+                        } finally {
+                            clients.remove(client);
+                        }
+                    });
+                } catch (RejectedExecutionException e) {
+                    clients.remove(client);
+                    fermer(client);
+                    System.err.println("Aucun thread TCP disponible");
+                }
             }
-
         } catch (IOException e) {
-            System.err.println("Erreur TCP : " + e.getMessage());
-
+            if (!serveur.isClosed()) System.err.println("Erreur TCP : " + e.getMessage());
         } finally {
-            pool.shutdown();
+            close();
         }
+    }
+
+    private void fermer(Socket socket) {
+        try {
+            socket.close();
+        } catch (IOException e) {
+            System.err.println(e.getMessage());
+        }
+    }
+
+    @Override
+    public void close() {
+        pool.shutdown();
+        try {
+            serveur.close();
+        } catch (IOException e) {
+            System.err.println(e.getMessage());
+        }
+        clients.forEach(this::fermer);
     }
 }
