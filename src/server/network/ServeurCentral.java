@@ -1,12 +1,11 @@
 package server.network;
 
-import common.interfaces.GestionDonnees;
 import java.io.IOException;
 
-public class ServeurCentral implements AutoCloseable {
+public class ServeurCentral {
     private final ReceptionUDP udp;
     private final ServeurTCP tcp;
-    private final SurveillanceInactivite surveillance;
+    private final Thread surveillance;
     private boolean demarre;
 
     public ServeurCentral(Config config, GestionDonnees gestion) throws IOException {
@@ -19,7 +18,7 @@ public class ServeurCentral implements AutoCloseable {
             udp.close();
             throw e;
         }
-        surveillance = new SurveillanceInactivite(config, activite);
+        surveillance = new Thread(activite);
     }
 
     public synchronized void demarrer() {
@@ -27,13 +26,12 @@ public class ServeurCentral implements AutoCloseable {
         demarre = true;
         new Thread(udp, "Reception-UDP").start();
         new Thread(tcp, "Reception-TCP").start();
-        surveillance.demarrer();
+        surveillance.start();
         System.out.println("Serveur central démarré");
     }
 
-    @Override
     public void close() {
-        surveillance.arreter();
+        surveillance.interrupt();
         udp.close();
         tcp.close();
     }

@@ -1,67 +1,85 @@
 package server.network;
 
-import common.interfaces.GestionDonnees;
 import java.time.LocalDateTime;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
+import java.util.ArrayList;
 
-public class GestionActivite {
-    private final ConcurrentHashMap<String, Activite> activites = new ConcurrentHashMap<>();
-    private final GestionDonnees gestion;
-    private final long timeout;
-
-    private static class Activite {
-        long dernierMessage = System.nanoTime();
-        LocalDateTime date = LocalDateTime.now();
+public class GestionActivite implements Runnable {
+    private class Activite {
+        String id;
+        long dernierMessage;
+        LocalDateTime date;
         boolean active = true;
     }
 
+    private ArrayList<Activite> serres = new ArrayList<>();
+    private GestionDonnees gestion;
+    private long delai;
+    private long intervalle;
+
     public GestionActivite(Config config, GestionDonnees gestion) {
         this.gestion = gestion;
-        timeout = TimeUnit.MILLISECONDS.toNanos(config.getTimeout());
+        delai = config.getTimeout();
+        intervalle = config.getCheckInterval();
     }
 
-    public void actualiser(String id) {
-        Activite a = activites.computeIfAbsent(id, cle -> new Activite());
-        // Les deux protocoles partagent le même verrou pour une serre donnée.
-        synchronized (a) {
-            a.dernierMessage = System.nanoTime();
-            a.date = LocalDateTime.now().withNano(0);
-            if (!a.active) {
-                gestion.marquerActive(id);
-                a.active = true;
+    private Activite chercher(String id) {
+        for (Activite serre : serres) {
+            if (serre.id.equals(id)) return serre;
+        }
+        return null;
+    }
+
+    // Les threads TCP et UDP utilisent la même liste.
+    public synchronized void actualiser(String id) {
+        Activite serre = chercher(id);
+        if (serre == null) {
+            serre = new Activite();
+            serre.id = id;
+            serres.add(serre);
+        }
+        serre.dernierMessage = System.currentTimeMillis();
+        serre.date = LocalDateTime.now().withNano(0);
+        if (!serre.active) {
+            gestion.marquerActive(id);
+            serre.active = true;
+        }
+    }
+
+    public synchronized void verifierInactivite() {
+        long maintenant = System.currentTimeMillis();
+        for (Activite serre : serres) {
+            if (serre.active && maintenant - serre.dernierMessage >= delai) {
+                gestion.marquerInactive(serre.id);
+                serre.active = false;
             }
         }
     }
 
-    public void verifierInactivite() {
-        activites.forEach((id, a) -> {
-            synchronized (a) {
-                if (a.active && System.nanoTime() - a.dernierMessage > timeout) {
-                    gestion.marquerInactive(id);
-                    a.active = false;
-                }
+    public void run() {
+        while (!Thread.currentThread().isInterrupted()) {
+            try {
+                Thread.sleep(intervalle);
+                verifierInactivite();
+            } catch (InterruptedException e) {
+                return;
+            } catch (RuntimeException e) {
+                System.err.println(e.getMessage());
             }
-        });
-    }
-
-    public boolean estActive(String id) {
-        Activite a = activites.get(id);
-        if (a == null) return false;
-        synchronized (a) {
-            return a.active;
         }
     }
 
-    public LocalDateTime getDerniereConnexion(String id) {
-        Activite a = activites.get(id);
-        if (a == null) return null;
-        synchronized (a) {
-            return a.date;
-        }
+    public synchronized boolean estActive(String id) {
+        Activite serre = chercher(id);
+        return serre != null && serre.active;
     }
 
-    public int nombreSerres() {
-        return activites.size();
+    public synchronized LocalDateTime getDerniereConnexion(String id) {
+        Activite serre = chercher(id);
+        if (serre == null) return null;
+        return serre.date;
+    }
+
+    public synchronized int nombreSerres() {
+        return serres.size();
     }
 }

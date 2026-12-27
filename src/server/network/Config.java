@@ -1,22 +1,27 @@
 package server.network;
 
-import common.model.Seuils;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Properties;
+import java.io.BufferedReader;
+import java.io.FileReader;
+import java.util.ArrayList;
 
-public final class Config {
-    private final Properties properties = new Properties();
+public class Config {
+    private ArrayList<String> lignes = new ArrayList<>();
 
     public Config() throws IOException {
-        this(Path.of("config/server.properties"));
+        this("config/server.properties");
     }
 
-    public Config(Path chemin) throws IOException {
-        try (InputStream fichier = Files.newInputStream(chemin)) {
-            properties.load(fichier);
+    public Config(String chemin) throws IOException {
+        BufferedReader fichier = new BufferedReader(new FileReader(chemin));
+        try {
+            String ligne = fichier.readLine();
+            while (ligne != null) {
+                lignes.add(ligne);
+                ligne = fichier.readLine();
+            }
+        } finally {
+            fichier.close();
         }
         verifier();
     }
@@ -59,11 +64,15 @@ public final class Config {
     }
 
     private String lire(String cle) {
-        String valeur = properties.getProperty(cle);
-        if (valeur == null || valeur.isBlank()) {
-            throw new IllegalArgumentException("Paramètre manquant : " + cle);
+        // Le fichier contient une ligne par réglage, sous la forme clé=valeur.
+        for (String ligne : lignes) {
+            String[] champs = ligne.split("=", 2);
+            if (champs.length == 2 && champs[0].trim().equals(cle)) {
+                if (champs[1].trim().isEmpty()) break;
+                return champs[1].trim();
+            }
         }
-        return valeur.trim();
+        throw new IllegalArgumentException("Paramètre manquant : " + cle);
     }
 
     public int getPortUDP() {
@@ -120,11 +129,5 @@ public final class Config {
 
     public double getHumiditeSolMax() {
         return Double.parseDouble(lire("threshold.humidite.sol.max"));
-    }
-
-    public Seuils getSeuils() {
-        return new Seuils(getTemperatureMin(), getTemperatureMax(),
-                          getHumiditeAirMin(), getHumiditeAirMax(),
-                          getHumiditeSolMin(), getHumiditeSolMax());
     }
 }

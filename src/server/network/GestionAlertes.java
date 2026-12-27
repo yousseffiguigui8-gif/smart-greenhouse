@@ -1,60 +1,69 @@
 package server.network;
 
-import common.interfaces.GestionDonnees;
-import common.model.*;
+import common.Alerte;
+import common.Mesure;
+import java.util.ArrayList;
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
 
 public class GestionAlertes {
-    private final GestionDonnees gestion;
-    private final Seuils seuils;
-    private final Map<String, Alerte> alertes = new HashMap<>();
-    private final Map<String, LocalDateTime> dernieresDates = new HashMap<>();
+    private Config config;
+    private GestionDonnees gestion;
+    private ArrayList<Mesure> dernieres = new ArrayList<>();
+    private ArrayList<Alerte> ouvertes = new ArrayList<>();
+    private int compteur = 0;
+    private String session = "A-" + System.currentTimeMillis() + "-";
 
     public GestionAlertes(Config config, GestionDonnees gestion) {
+        this.config = config;
         this.gestion = gestion;
-        seuils = config.getSeuils();
     }
 
     public synchronized void verifier(Mesure m) {
-        LocalDateTime date = LocalDateTime.parse(m.timestamp());
-        LocalDateTime precedente = dernieresDates.get(m.serreId());
+        // Une ancienne mesure UDP ne doit pas annuler une alerte récente.
+        LocalDateTime date = LocalDateTime.parse(m.getTimestamp());
+        for (int i = 0; i < dernieres.size(); i++) {
+            Mesure ancienne = dernieres.get(i);
+            if (ancienne.getSerreId().equals(m.getSerreId())) {
+                if (date.isBefore(LocalDateTime.parse(ancienne.getTimestamp()))) return;
+                dernieres.remove(i);
+                break;
+            }
+        }
+        dernieres.add(m);
 
-        // Un paquet en retard ne doit pas fermer une alerte plus récente.
-        if (precedente != null && date.isBefore(precedente)) return;
-
-        verifierParametre(m, "Temperature", m.temperature(),
-                seuils.temperatureMin(), seuils.temperatureMax());
-        verifierParametre(m, "HumiditeAir", m.humiditeAir(),
-                seuils.humiditeAirMin(), seuils.humiditeAirMax());
-        verifierParametre(m, "HumiditeSol", m.humiditeSol(),
-                seuils.humiditeSolMin(), seuils.humiditeSolMax());
-        dernieresDates.put(m.serreId(), date);
+        verifierCapteur(m, "Temperature", m.getTemperature(),
+                config.getTemperatureMin(), config.getTemperatureMax());
+        verifierCapteur(m, "HumiditeAir", m.getHumiditeAir(),
+                config.getHumiditeAirMin(), config.getHumiditeAirMax());
+        verifierCapteur(m, "HumiditeSol", m.getHumiditeSol(),
+                config.getHumiditeSolMin(), config.getHumiditeSolMax());
     }
 
-    private void verifierParametre(Mesure m, String nom, double valeur, double min, double max) {
-        String cle = m.serreId() + "/" + nom;
-        Alerte ancienne = alertes.get(cle);
+    private void verifierCapteur(Mesure m, String capteur, double valeur, double min, double max) {
+        String id = m.getSerreId();
         boolean horsSeuil = valeur < min || valeur > max;
+        for (int i = 0; i < ouvertes.size(); i++) {
+            Alerte a = ouvertes.get(i);
+            if (a.getSerreId().equals(id) && a.getCapteur().equals(capteur)) {
+                if (!horsSeuil) {
+                    gestion.ajouterAlerte(new Alerte(a.getId(), id, capteur,
+                            a.getMessage(), a.getTimestamp(), true));
+                    ouvertes.remove(i);
+                }
+                return;
+            }
+        }
 
-        if (horsSeuil && ancienne == null) {
-            String message = nom + " hors seuil : " + valeur + " (min=" + min + ", max=" + max + ")";
-            Alerte alerte = new Alerte(UUID.randomUUID().toString(), m.serreId(),
-                    message, m.timestamp(), false);
+        if (horsSeuil) {
+            compteur++;
+            String message = capteur + " hors seuil : " + valeur + " (min=" + min + ", max=" + max + ")";
+            Alerte alerte = new Alerte(session + compteur, id, capteur, message, m.getTimestamp(), false);
             gestion.ajouterAlerte(alerte);
-            alertes.put(cle, alerte);
-        } else if (!horsSeuil && ancienne != null) {
-            // Conserver la date d'ouverture et l'identifiant de l'alerte.
-            Alerte resolue = new Alerte(ancienne.id(), ancienne.serreId(),
-                    ancienne.message(), ancienne.timestamp(), true);
-            gestion.ajouterAlerte(resolue);
-            alertes.remove(cle);
+            ouvertes.add(alerte);
         }
     }
 
     public synchronized int nombreAlertesActives() {
-        return alertes.size();
+        return ouvertes.size();
     }
 }
