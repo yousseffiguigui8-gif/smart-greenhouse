@@ -1,14 +1,13 @@
 package server.network;
 
-import common.interfaces.GestionDonnees;
-import common.model.Mesure;
+import common.Mesure;
 import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 
-public class ReceptionUDP implements Runnable, AutoCloseable {
+public class ReceptionUDP implements Runnable {
     private final DatagramSocket socket;
     private final int tailleBuffer;
     private final GestionActivite activite;
@@ -39,11 +38,11 @@ public class ReceptionUDP implements Runnable, AutoCloseable {
                     continue;
                 }
 
-                String message = new String(paquet.getData(), paquet.getOffset(),
+                String message = new String(buffer, 0,
                         paquet.getLength(), StandardCharsets.UTF_8);
 
                 Mesure mesure = convertirMesure(message);
-                activite.actualiser(mesure.serreId());
+                activite.actualiser(mesure.getSerreId());
                 gestion.ajouterMesure(mesure);
                 alertes.verifier(mesure);
             } catch (IOException e) {
@@ -57,24 +56,23 @@ public class ReceptionUDP implements Runnable, AutoCloseable {
     }
 
     private Mesure convertirMesure(String message) {
-        String[] d = message.split(";", -1);
-        if (d.length != 6 || !d[0].equals("MESURE") || d[1].isBlank()) {
+        String[] champs = message.split(";", -1);
+        if (champs.length != 6 || !champs[0].equals("MESURE") || champs[1].isBlank()) {
             throw new IllegalArgumentException("Format de mesure incorrect");
         }
 
-        double temperature = Double.parseDouble(d[2]);
-        double air = Double.parseDouble(d[3]);
-        double sol = Double.parseDouble(d[4]);
+        double temperature = Double.parseDouble(champs[2]);
+        double air = Double.parseDouble(champs[3]);
+        double sol = Double.parseDouble(champs[4]);
 
         if (!Double.isFinite(temperature) || !Double.isFinite(air) || !Double.isFinite(sol)
                 || air < 0 || air > 100 || sol < 0 || sol > 100) {
             throw new IllegalArgumentException("Valeurs invalides");
         }
-        LocalDateTime.parse(d[5]);
-        return new Mesure(d[1].trim(), temperature, air, sol, d[5]);
+        LocalDateTime.parse(champs[5]);
+        return new Mesure(champs[1].trim(), temperature, air, sol, champs[5]);
     }
 
-    @Override
     public void close() {
         socket.close();
     }

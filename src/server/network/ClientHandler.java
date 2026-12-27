@@ -1,17 +1,15 @@
 package server.network;
 
-import common.enums.*;
-import common.model.*;
-import common.interfaces.GestionDonnees;
+import common.Serre;
+import common.Evenement;
 import java.io.*;
 import java.net.Socket;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 
 public class ClientHandler implements Runnable {
-    private final Socket client;
-    private final GestionActivite activite;
-    private final GestionDonnees gestion;
+    private Socket client;
+    private GestionActivite activite;
+    private GestionDonnees gestion;
     private String serreId;
 
     public ClientHandler(Socket client, GestionActivite activite, GestionDonnees gestion) {
@@ -20,58 +18,67 @@ public class ClientHandler implements Runnable {
         this.gestion = gestion;
     }
 
-    @Override
     public void run() {
-        try (Socket socket = client;
-             BufferedReader entree = new BufferedReader(
-                     new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8))) {
-            String ligne;
-            while ((ligne = entree.readLine()) != null) {
+        try {
+            InputStreamReader lecteur = new InputStreamReader(client.getInputStream(), "UTF-8");
+            BufferedReader entree = new BufferedReader(lecteur);
+            String ligne = entree.readLine();
+            while (ligne != null) {
                 try {
-                    traiterMessage(ligne);
+                    traiter(ligne);
                 } catch (RuntimeException e) {
-                    System.err.println("Traitement TCP impossible : " + e.getMessage());
+                    System.err.println("Erreur de traitement TCP : " + e.getMessage());
                 }
+                ligne = entree.readLine();
             }
         } catch (IOException e) {
             System.err.println("Connexion interrompue : " + e.getMessage());
+        } finally {
+            try {
+                client.close();
+            } catch (IOException e) {
+                System.err.println(e.getMessage());
+            }
         }
-        // Les mesures UDP peuvent continuer après la fermeture de cette connexion.
-        System.out.println("Client déconnecté : " + client.getRemoteSocketAddress());
     }
 
-    private void traiterMessage(String message) {
-        String[] d = message.split(";", -1);
-        if (d.length != 5 || d[1].isBlank() || d[2].isBlank() || d[3].isBlank()) {
+    private void traiter(String ligne) {
+        String[] champs = ligne.split(";", -1);
+        if (champs.length != 5 || champs[1].isBlank() || champs[2].isBlank()
+                || champs[3].isBlank()) {
             throw new IllegalArgumentException("Format TCP incorrect");
         }
-        String id = d[1].trim();
-
-        switch (d[0]) {
-            case "IDENTIFICATION":
-                if (serreId != null) throw new IllegalArgumentException("Déjà identifié");
-                double surface = Double.parseDouble(d[4]);
-                if (!Double.isFinite(surface) || surface <= 0) {
-                    throw new IllegalArgumentException("Surface incorrecte");
-                }
-                Serre serre = new Serre(id, d[2], d[3], surface, EtatSerre.ACTIVE,
-                        LocalDateTime.now().withNano(0).toString());
-                gestion.enregistrerSerre(serre);
-                serreId = id;
-                activite.actualiser(id);
-                break;
-
-            case "EVENEMENT":
-                if (!id.equals(serreId)) throw new IllegalArgumentException("Identification incorrecte");
-                TypeEvenement type = TypeEvenement.valueOf(d[2]);
-                LocalDateTime.parse(d[4]);
-                Evenement evenement = new Evenement(id, type, d[3], d[4]);
-                activite.actualiser(id);
-                gestion.ajouterEvenement(evenement);
-                break;
-
-            default:
-                throw new IllegalArgumentException("Message inconnu");
+        String id = champs[1].trim();
+        if (champs[0].equals("IDENTIFICATION")) {
+            identifier(id, champs[2], champs[3], Double.parseDouble(champs[4]));
+        } else if (champs[0].equals("EVENEMENT")) {
+            evenement(id, champs[2], champs[3], champs[4]);
+        } else {
+            throw new IllegalArgumentException("Message inconnu");
         }
+    }
+
+    private void identifier(String id, String nom, String site, double surface) {
+        if (serreId != null || surface <= 0 || !Double.isFinite(surface)) {
+            throw new IllegalArgumentException("Identification incorrecte");
+        }
+        String date = LocalDateTime.now().withNano(0).toString();
+        Serre serre = new Serre(id, nom, site, surface, "ACTIVE", date);
+        gestion.enregistrerSerre(serre);
+        serreId = id;
+        activite.actualiser(id);
+    }
+
+    private void evenement(String id, String type, String description, String date) {
+        if (!id.equals(serreId)) {
+            throw new IllegalArgumentException("Serre non identifiée sur cette connexion");
+        }
+        if (!type.equals("DEPASSEMENT_SEUIL") && !type.equals("PANNE_CAPTEUR")
+                && !type.equals("RETOUR_NORMAL") && !type.equals("EVENEMENT_CONFIGURE")) {
+            throw new IllegalArgumentException("Type inconnu");
+        }
+        LocalDateTime.parse(date);
+        activite.actualiser(id);
+        gestion.ajouterEvenement(new Evenement(id, type, description, date));
     }
 }

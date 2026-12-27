@@ -1,9 +1,9 @@
-package common.interfaces;
+package server.network;
 
-import common.model.Alerte;
-import common.model.Evenement;
-import common.model.Mesure;
-import common.model.Serre;
+import common.Alerte;
+import common.Evenement;
+import common.Mesure;
+import common.Serre;
 
 public interface GestionDonnees {
     // Une reconnexion conserve l’historique de la serre.
