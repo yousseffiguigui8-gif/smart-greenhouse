@@ -41,26 +41,29 @@ public class GestionAlertes {
 
     private void verifierCapteur(Mesure m, String capteur, double valeur, double min, double max) {
         String id = m.getSerreId();
+        Alerte ouverte = chercher(id, capteur);
         boolean horsSeuil = valeur < min || valeur > max;
-        for (int i = 0; i < ouvertes.size(); i++) {
-            Alerte a = ouvertes.get(i);
-            if (a.getSerreId().equals(id) && a.getCapteur().equals(capteur)) {
-                if (!horsSeuil) {
-                    gestion.ajouterAlerte(new Alerte(a.getId(), id, capteur,
-                            a.getMessage(), a.getTimestamp(), true));
-                    ouvertes.remove(i);
-                }
-                return;
-            }
-        }
 
-        if (horsSeuil) {
+        if (horsSeuil && ouverte == null) {
             compteur++;
             String message = capteur + " hors seuil : " + valeur + " (min=" + min + ", max=" + max + ")";
             Alerte alerte = new Alerte(session + compteur, id, capteur, message, m.getTimestamp(), false);
             gestion.ajouterAlerte(alerte);
             ouvertes.add(alerte);
+        } else if (!horsSeuil && ouverte != null) {
+            // Le retour à la normale conserve le numéro de l'alerte.
+            Alerte resolue = new Alerte(ouverte.getId(), id, capteur,
+                    ouverte.getMessage(), ouverte.getTimestamp(), true);
+            gestion.ajouterAlerte(resolue);
+            ouvertes.remove(ouverte);
         }
+    }
+
+    private Alerte chercher(String id, String capteur) {
+        for (Alerte a : ouvertes) {
+            if (a.getSerreId().equals(id) && a.getCapteur().equals(capteur)) return a;
+        }
+        return null;
     }
 
     public synchronized int nombreAlertesActives() {

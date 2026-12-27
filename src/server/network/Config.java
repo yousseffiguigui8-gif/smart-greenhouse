@@ -6,47 +6,87 @@ import java.io.FileReader;
 import java.util.ArrayList;
 
 public class Config {
-    private ArrayList<String> lignes = new ArrayList<>();
+    private int portUDP;
+    private int portTCP;
+    private int portRMI;
+    private String rmiServiceName;
+    private int bufferSize;
+    private int threadPoolSize;
+    private long timeout;
+    private long checkInterval;
+    private double temperatureMin;
+    private double temperatureMax;
+    private double humiditeAirMin;
+    private double humiditeAirMax;
+    private double humiditeSolMin;
+    private double humiditeSolMax;
 
     public Config() throws IOException {
         this("config/server.properties");
     }
 
     public Config(String chemin) throws IOException {
+        ArrayList<String> lignes = new ArrayList<>();
         BufferedReader fichier = new BufferedReader(new FileReader(chemin));
         try {
-            String ligne = fichier.readLine();
-            while (ligne != null) {
+            String ligne;
+            while ((ligne = fichier.readLine()) != null) {
                 lignes.add(ligne);
-                ligne = fichier.readLine();
             }
         } finally {
             fichier.close();
         }
+
+        // Lire les réglages une seule fois au démarrage.
+        portUDP = Integer.parseInt(lire(lignes, "udp.port"));
+        portTCP = Integer.parseInt(lire(lignes, "tcp.port"));
+        portRMI = Integer.parseInt(lire(lignes, "rmi.port"));
+        rmiServiceName = lire(lignes, "rmi.service.name");
+        bufferSize = Integer.parseInt(lire(lignes, "udp.buffer.size"));
+        threadPoolSize = Integer.parseInt(lire(lignes, "thread.pool.size"));
+        timeout = Long.parseLong(lire(lignes, "inactivity.timeout.ms"));
+        checkInterval = Long.parseLong(lire(lignes, "inactivity.check.interval.ms"));
+        temperatureMin = Double.parseDouble(lire(lignes, "threshold.temperature.min"));
+        temperatureMax = Double.parseDouble(lire(lignes, "threshold.temperature.max"));
+        humiditeAirMin = Double.parseDouble(lire(lignes, "threshold.humidite.air.min"));
+        humiditeAirMax = Double.parseDouble(lire(lignes, "threshold.humidite.air.max"));
+        humiditeSolMin = Double.parseDouble(lire(lignes, "threshold.humidite.sol.min"));
+        humiditeSolMax = Double.parseDouble(lire(lignes, "threshold.humidite.sol.max"));
         verifier();
     }
 
+    private String lire(ArrayList<String> lignes, String cle) {
+        // Le fichier contient une ligne par réglage, sous la forme clé=valeur.
+        for (String ligne : lignes) {
+            String[] champs = ligne.split("=", 2);
+            if (champs.length == 2 && champs[0].trim().equals(cle)) {
+                if (champs[1].trim().isEmpty()) break;
+                return champs[1].trim();
+            }
+        }
+        throw new IllegalArgumentException("Paramètre manquant : " + cle);
+    }
+
     private void verifier() {
-        verifierPort(getPortUDP());
-        verifierPort(getPortTCP());
-        verifierPort(getPortRMI());
-        if (getPortTCP() == getPortRMI()) {
+        verifierPort(portUDP);
+        verifierPort(portTCP);
+        verifierPort(portRMI);
+        if (portTCP == portRMI) {
             throw new IllegalArgumentException("TCP et RMI utilisent le même port");
         }
-        getRmiServiceName();
 
-        if (getBufferSize() < 1 || getBufferSize() > 65535 || getThreadPoolSize() < 1) {
+        if (bufferSize < 1 || bufferSize > 65535 || threadPoolSize < 1) {
             throw new IllegalArgumentException("Taille du buffer ou nombre de threads invalide");
         }
-        if (getTimeout() < 1 || getCheckInterval() < 1) {
+        if (timeout < 1 || checkInterval < 1) {
             throw new IllegalArgumentException("Les délais doivent être positifs");
         }
 
-        verifierSeuils(getTemperatureMin(), getTemperatureMax());
-        verifierSeuils(getHumiditeAirMin(), getHumiditeAirMax());
-        verifierSeuils(getHumiditeSolMin(), getHumiditeSolMax());
-        if (getHumiditeAirMin() < 0 || getHumiditeAirMax() > 100
-                || getHumiditeSolMin() < 0 || getHumiditeSolMax() > 100) {
+        verifierSeuils(temperatureMin, temperatureMax);
+        verifierSeuils(humiditeAirMin, humiditeAirMax);
+        verifierSeuils(humiditeSolMin, humiditeSolMax);
+        if (humiditeAirMin < 0 || humiditeAirMax > 100
+                || humiditeSolMin < 0 || humiditeSolMax > 100) {
             throw new IllegalArgumentException("L'humidité doit être comprise entre 0 et 100");
         }
     }
@@ -63,71 +103,18 @@ public class Config {
         }
     }
 
-    private String lire(String cle) {
-        // Le fichier contient une ligne par réglage, sous la forme clé=valeur.
-        for (String ligne : lignes) {
-            String[] champs = ligne.split("=", 2);
-            if (champs.length == 2 && champs[0].trim().equals(cle)) {
-                if (champs[1].trim().isEmpty()) break;
-                return champs[1].trim();
-            }
-        }
-        throw new IllegalArgumentException("Paramètre manquant : " + cle);
-    }
-
-    public int getPortUDP() {
-        return Integer.parseInt(lire("udp.port"));
-    }
-
-    public int getPortTCP() {
-        return Integer.parseInt(lire("tcp.port"));
-    }
-
-    public int getPortRMI() {
-        return Integer.parseInt(lire("rmi.port"));
-    }
-
-    public String getRmiServiceName() {
-        return lire("rmi.service.name");
-    }
-
-    public int getBufferSize() {
-        return Integer.parseInt(lire("udp.buffer.size"));
-    }
-
-    public int getThreadPoolSize() {
-        return Integer.parseInt(lire("thread.pool.size"));
-    }
-
-    public long getTimeout() {
-        return Long.parseLong(lire("inactivity.timeout.ms"));
-    }
-
-    public long getCheckInterval() {
-        return Long.parseLong(lire("inactivity.check.interval.ms"));
-    }
-
-    public double getTemperatureMin() {
-        return Double.parseDouble(lire("threshold.temperature.min"));
-    }
-
-    public double getTemperatureMax() {
-        return Double.parseDouble(lire("threshold.temperature.max"));
-    }
-
-    public double getHumiditeAirMin() {
-        return Double.parseDouble(lire("threshold.humidite.air.min"));
-    }
-
-    public double getHumiditeAirMax() {
-        return Double.parseDouble(lire("threshold.humidite.air.max"));
-    }
-
-    public double getHumiditeSolMin() {
-        return Double.parseDouble(lire("threshold.humidite.sol.min"));
-    }
-
-    public double getHumiditeSolMax() {
-        return Double.parseDouble(lire("threshold.humidite.sol.max"));
-    }
+    public int getPortUDP() { return portUDP; }
+    public int getPortTCP() { return portTCP; }
+    public int getPortRMI() { return portRMI; }
+    public String getRmiServiceName() { return rmiServiceName; }
+    public int getBufferSize() { return bufferSize; }
+    public int getThreadPoolSize() { return threadPoolSize; }
+    public long getTimeout() { return timeout; }
+    public long getCheckInterval() { return checkInterval; }
+    public double getTemperatureMin() { return temperatureMin; }
+    public double getTemperatureMax() { return temperatureMax; }
+    public double getHumiditeAirMin() { return humiditeAirMin; }
+    public double getHumiditeAirMax() { return humiditeAirMax; }
+    public double getHumiditeSolMin() { return humiditeSolMin; }
+    public double getHumiditeSolMax() { return humiditeSolMax; }
 }

@@ -24,8 +24,10 @@ public class ServeurCentral {
     public synchronized void demarrer() {
         if (demarre) throw new IllegalStateException("Serveur déjà démarré");
         demarre = true;
-        new Thread(udp, "Reception-UDP").start();
-        new Thread(tcp, "Reception-TCP").start();
+        Thread mesures = new Thread(udp);
+        Thread connexions = new Thread(tcp);
+        mesures.start();
+        connexions.start();
         surveillance.start();
         System.out.println("Serveur central démarré");
     }

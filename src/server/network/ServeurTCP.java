@@ -3,20 +3,18 @@ package server.network;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.util.ArrayList;
 
 public class ServeurTCP implements Runnable {
     private ServerSocket serveur;
     private GestionActivite activite;
     private GestionDonnees gestion;
-    private ArrayList<Socket> clients = new ArrayList<>();
-    private int maximum;
+    private Socket[] clients;
 
     public ServeurTCP(Config config, GestionActivite activite, GestionDonnees gestion)
             throws IOException {
         this.activite = activite;
         this.gestion = gestion;
-        maximum = config.getThreadPoolSize();
+        clients = new Socket[config.getThreadPoolSize()];
         serveur = new ServerSocket(config.getPortTCP());
     }
 
@@ -35,18 +33,22 @@ public class ServeurTCP implements Runnable {
     }
 
     private synchronized void connecter(Socket client) {
-        // Retirer les connexions terminées avant de compter les clients.
-        for (int i = clients.size() - 1; i >= 0; i--) {
-            if (clients.get(i).isClosed()) clients.remove(i);
-        }
-        if (serveur.isClosed() || clients.size() >= maximum) {
+        if (serveur.isClosed()) {
             fermer(client);
             return;
         }
-        clients.add(client);
-        ClientHandler traitement = new ClientHandler(client, activite, gestion);
-        Thread thread = new Thread(traitement);
-        thread.start();
+        // Chaque place correspond à une connexion. On peut réutiliser une place libérée.
+        for (int i = 0; i < clients.length; i++) {
+            if (clients[i] == null || clients[i].isClosed()) {
+                clients[i] = client;
+                ClientHandler traitement = new ClientHandler(client, activite, gestion);
+                Thread thread = new Thread(traitement);
+                thread.start();
+                return;
+            }
+        }
+        System.out.println("Serveur complet");
+        fermer(client);
     }
 
     private void fermer(Socket client) {
@@ -63,7 +65,8 @@ public class ServeurTCP implements Runnable {
         } catch (IOException e) {
             System.err.println(e.getMessage());
         }
-        for (Socket client : clients) fermer(client);
-        clients.clear();
+        for (Socket client : clients) {
+            if (client != null) fermer(client);
+        }
     }
 }
