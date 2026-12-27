@@ -1,104 +1,63 @@
 package server.network;
 
+import common.interfaces.GestionDonnees;
 import java.time.LocalDateTime;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
-import common.interfaces.GestionDonnees;
-
 public class GestionActivite {
-
-    private final ConcurrentHashMap<String, Activite> activites;
-    private final long timeout;
+    private final ConcurrentHashMap<String, Activite> activites = new ConcurrentHashMap<>();
     private final GestionDonnees gestion;
+    private final long timeout;
 
     private static class Activite {
-        long dernierMessage;
-        LocalDateTime derniereConnexion;
-        boolean active;
-
-        Activite() {
-            dernierMessage = System.nanoTime();
-            derniereConnexion = LocalDateTime.now().withNano(0);
-            active = true;
-        }
+        long dernierMessage = System.nanoTime();
+        LocalDateTime date = LocalDateTime.now();
+        boolean active = true;
     }
 
     public GestionActivite(Config config, GestionDonnees gestion) {
-        this.activites = new ConcurrentHashMap<>();
-        this.timeout = TimeUnit.MILLISECONDS.toNanos(config.getTimeout());
         this.gestion = gestion;
+        timeout = TimeUnit.MILLISECONDS.toNanos(config.getTimeout());
     }
 
-    public void actualiser(String serreId) {
-
-        Activite activite = activites.computeIfAbsent(
-            serreId, id -> new Activite()
-        );
-
-        synchronized (activite) {
-
-            activite.dernierMessage = System.nanoTime();
-            activite.derniereConnexion = LocalDateTime.now().withNano(0);
-
-            // La serre recommence à communiquer
-            if (!activite.active) {
-
-                activite.active = true;
-
-                System.out.println("Serre reconnectée : " + serreId);
-
-                gestion.marquerActive(serreId);
+    public void actualiser(String id) {
+        Activite a = activites.computeIfAbsent(id, cle -> new Activite());
+        // Les deux protocoles partagent le même verrou pour une serre donnée.
+        synchronized (a) {
+            a.dernierMessage = System.nanoTime();
+            a.date = LocalDateTime.now().withNano(0);
+            if (!a.active) {
+                gestion.marquerActive(id);
+                a.active = true;
             }
         }
     }
 
     public void verifierInactivite() {
-
-        for (String serreId : activites.keySet()) {
-
-            Activite activite = activites.get(serreId);
-
-            synchronized (activite) {
-
-                long difference =
-                    System.nanoTime() - activite.dernierMessage;
-
-                if (activite.active && difference > timeout) {
-
-                    activite.active = false;
-
-                    System.out.println("Serre inactive : " + serreId);
-
-                    gestion.marquerInactive(serreId);
+        activites.forEach((id, a) -> {
+            synchronized (a) {
+                if (a.active && System.nanoTime() - a.dernierMessage > timeout) {
+                    gestion.marquerInactive(id);
+                    a.active = false;
                 }
             }
+        });
+    }
+
+    public boolean estActive(String id) {
+        Activite a = activites.get(id);
+        if (a == null) return false;
+        synchronized (a) {
+            return a.active;
         }
     }
 
-    public boolean estActive(String serreId) {
-
-        Activite activite = activites.get(serreId);
-
-        if (activite == null) {
-            return false;
-        }
-
-        synchronized (activite) {
-            return activite.active;
-        }
-    }
-
-    public LocalDateTime getDerniereConnexion(String serreId) {
-
-        Activite activite = activites.get(serreId);
-
-        if (activite == null) {
-            return null;
-        }
-
-        synchronized (activite) {
-            return activite.derniereConnexion;
+    public LocalDateTime getDerniereConnexion(String id) {
+        Activite a = activites.get(id);
+        if (a == null) return null;
+        synchronized (a) {
+            return a.date;
         }
     }
 
