@@ -14,6 +14,11 @@ public class EnvoiUDP implements Runnable {
     private String adresseServeur;
     private int port;
     private int periode;
+    private Scenario scenario;
+
+    public void setScenario(Scenario scenario) {
+        this.scenario = scenario;
+    }
 
     public EnvoiUDP(String IDserre, Capteur temperature, Capteur humiditeAir, Capteur humiditeSol,
             String adresseServeur, int port, int periode) {
@@ -40,8 +45,14 @@ public class EnvoiUDP implements Runnable {
                         + LocalDateTime.now().withNano(0);
                 byte[] donnees = message.getBytes();
                 DatagramPacket paquet = new DatagramPacket(donnees, donnees.length, adresse, port);
-                socket.send(paquet);
-                System.out.println("UDP envoye : " + message);
+
+                if (scenario != null && scenario.isCoupure()) {
+                    System.out.print("UDP; coupure du reseau, pas de mesure envoye ");
+                } else {
+                    socket.send(paquet);
+                    System.out.println("UDP envoye : " + message);
+
+                }
 
                 Thread.sleep(periode);
             }
