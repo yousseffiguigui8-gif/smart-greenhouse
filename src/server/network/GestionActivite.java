@@ -48,7 +48,8 @@ public class GestionActivite implements Runnable {
     public synchronized void verifierInactivite() {
         long maintenant = System.currentTimeMillis();
         for (Activite serre : serres) {
-            if (serre.active && maintenant - serre.dernierMessage >= delai) {
+            long silence = maintenant - serre.dernierMessage;
+            if (serre.active && silence >= delai) {
                 gestion.marquerInactive(serre.id);
                 serre.active = false;
             }
@@ -56,7 +57,8 @@ public class GestionActivite implements Runnable {
     }
 
     public void run() {
-        while (!Thread.currentThread().isInterrupted()) {
+        // sleep libère le processeur sans bloquer les mises à jour TCP et UDP.
+        while (true) {
             try {
                 Thread.sleep(intervalle);
                 verifierInactivite();

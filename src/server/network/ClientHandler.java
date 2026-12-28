@@ -22,14 +22,13 @@ public class ClientHandler implements Runnable {
         try {
             InputStreamReader lecteur = new InputStreamReader(client.getInputStream(), "UTF-8");
             BufferedReader entree = new BufferedReader(lecteur);
-            String ligne = entree.readLine();
-            while (ligne != null) {
+            String ligne;
+            while ((ligne = entree.readLine()) != null) {
                 try {
                     traiter(ligne);
                 } catch (RuntimeException e) {
                     System.err.println("Erreur de traitement TCP : " + e.getMessage());
                 }
-                ligne = entree.readLine();
             }
         } catch (IOException e) {
             System.err.println("Connexion interrompue : " + e.getMessage());
@@ -43,6 +42,8 @@ public class ClientHandler implements Runnable {
     }
 
     private void traiter(String ligne) {
+        // IDENTIFICATION ; id ; nom ; site ; surface
+        // EVENEMENT ; id ; type ; description ; date
         String[] champs = ligne.split(";", -1);
         if (champs.length != 5 || champs[1].isBlank() || champs[2].isBlank()
                 || champs[3].isBlank()) {
@@ -73,10 +74,9 @@ public class ClientHandler implements Runnable {
         if (!id.equals(serreId)) {
             throw new IllegalArgumentException("Serre non identifiée sur cette connexion");
         }
-        if (!type.equals("DEPASSEMENT_SEUIL") && !type.equals("PANNE_CAPTEUR")
-                && !type.equals("RETOUR_NORMAL") && !type.equals("EVENEMENT_CONFIGURE")) {
-            throw new IllegalArgumentException("Type inconnu");
-        }
+        boolean connu = type.equals("DEPASSEMENT_SEUIL") || type.equals("PANNE_CAPTEUR")
+                || type.equals("RETOUR_NORMAL") || type.equals("EVENEMENT_CONFIGURE");
+        if (!connu) throw new IllegalArgumentException("Type inconnu");
         LocalDateTime.parse(date);
         activite.actualiser(id);
         gestion.ajouterEvenement(new Evenement(id, type, description, date));

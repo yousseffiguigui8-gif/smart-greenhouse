@@ -56,6 +56,7 @@ public class ReceptionUDP implements Runnable {
     }
 
     private Mesure convertirMesure(String message) {
+        // MESURE ; id ; température ; humidité air ; humidité sol ; date
         String[] champs = message.split(";", -1);
         if (champs.length != 6 || !champs[0].equals("MESURE") || champs[1].isBlank()) {
             throw new IllegalArgumentException("Format de mesure incorrect");
@@ -65,12 +66,15 @@ public class ReceptionUDP implements Runnable {
         double air = Double.parseDouble(champs[3]);
         double sol = Double.parseDouble(champs[4]);
 
-        if (!Double.isFinite(temperature) || !Double.isFinite(air) || !Double.isFinite(sol)
-                || air < 0 || air > 100 || sol < 0 || sol > 100) {
+        if (!Double.isFinite(temperature) || !humiditeValide(air) || !humiditeValide(sol)) {
             throw new IllegalArgumentException("Valeurs invalides");
         }
         LocalDateTime.parse(champs[5]);
         return new Mesure(champs[1].trim(), temperature, air, sol, champs[5]);
+    }
+
+    private boolean humiditeValide(double valeur) {
+        return valeur >= 0 && valeur <= 100;
     }
 
     public void close() {
