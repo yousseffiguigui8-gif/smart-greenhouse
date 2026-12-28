@@ -53,7 +53,7 @@ public class ClientHandler implements Runnable {
         if (champs[0].equals("IDENTIFICATION")) {
             identifier(id, champs[2], champs[3], Double.parseDouble(champs[4]));
         } else if (champs[0].equals("EVENEMENT")) {
-            evenement(id, champs[2], champs[3], champs[4]);
+            evenement(id, champs[2].trim(), champs[3].trim(), champs[4].trim());
         } else {
             throw new IllegalArgumentException("Message inconnu");
         }
