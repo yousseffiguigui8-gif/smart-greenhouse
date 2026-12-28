@@ -54,7 +54,7 @@ public class Capteur {
         if (etat == false) {
             if (panneSignalee == false) {
                 panneSignalee = true;
-                return "EVENEMENT;" + idSerre + " ; ;PANNE_CAPTEUR; ; Capteur " + nom + " en panne ; " + heure;
+                return "EVENEMENT;" + idSerre + ";PANNE_CAPTEUR;Capteur " + nom + " en panne;" + heure;
             }
             return null;
         }
@@ -62,7 +62,7 @@ public class Capteur {
         //capteur réparé
         if (panneSignalee == true) {
             panneSignalee = false;
-            return "EVENEMENT;" + idSerre + ";;RETOUR_NORMAL; Capteur " + nom + " de nouveau fonctionnel ;" + heure;
+            return "EVENEMENT;" + idSerre + ";RETOUR_NORMAL;Capteur " + nom + " de nouveau fonctionnel;" + heure;
         }
 
         // La valeur sort des seuils
@@ -79,7 +79,7 @@ public class Capteur {
         // La valeur revient entre les seuils
         if (horsSeuil == false && enAlerte == true) {
             enAlerte = false;
-            return "EVENEMENT;" + idSerre + ";;RETOUR_NORMAL;;" + nom + " " + v + " revenue a la normale;" + heure;
+            return "EVENEMENT;" + idSerre + ";RETOUR_NORMAL;Capteur " + nom + " " + v + " revenue a la normale;" + heure;
         }
 
         return null;
