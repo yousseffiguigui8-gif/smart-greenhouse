@@ -4,6 +4,7 @@ import java.rmi.RemoteException;
 import java.rmi.server.UnicastRemoteObject;
 import java.util.ArrayList;
 import java.util.List;
+import java.io.*;
 
 import common.Alerte;
 import common.Evenement;
@@ -106,7 +107,14 @@ public class Serre_RMI_Impl extends UnicastRemoteObject implements SerreRMI, Ges
     public synchronized List<Evenement> getEvenements() throws RemoteException {
         return new ArrayList<Evenement>(evenements);
     }
-
+// ======= Connection======
+    public String seConnecter(String login, String motDePasse) throws RemoteException {
+        if (login.equals("admin") && motDePasse.equals("adminJAVA")) return "ADMIN";
+        if (login.equals("tech") && motDePasse.equals("00000000")) return "TECHNICIEN";
+        System.out.println("login or password false");
+        return null; // 
+    }
+    
     @Override
     public synchronized Intervention creerIntervention(String serreId, String description) throws RemoteException {
         Intervention i = new Intervention(interventions.size() + 1, serreId, description);
@@ -155,5 +163,23 @@ public class Serre_RMI_Impl extends UnicastRemoteObject implements SerreRMI, Ges
         if (i == null) return false;
         i.setEtat(apres);
         return true;
+    }
+        // ===== Sauvegarde dans un fichier =====
+    private void sauvegarder() {
+        try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream("interventions.dat"))) {
+            out.writeObject(interventions);
+        } catch (IOException e) {
+            System.out.println("Erreur de sauvegarde : " + e.getMessage());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void charger() {
+        if (!new File("interventions.dat").exists()) return;
+        try (ObjectInputStream in = new ObjectInputStream(new FileInputStream("interventions.dat"))) {
+            interventions = (List<Intervention>) in.readObject();
+        } catch (Exception e) {
+            System.out.println("Erreur de lecture : " + e.getMessage());
+        }
     }
 }
