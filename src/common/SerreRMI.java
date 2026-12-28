@@ -1,5 +1,5 @@
 package common;
-
+import common.Utilisateur;
 import java.rmi.Remote;
 import java.rmi.RemoteException;
 import java.util.List;
@@ -23,4 +23,6 @@ public interface SerreRMI extends Remote {
     boolean cloturer(int id) throws RemoteException;
 
     List<Intervention> getInterventions() throws RemoteException;
+
+    Utilisateur seConnecter(String login, String motDePasse) throws RemoteException;
 }
