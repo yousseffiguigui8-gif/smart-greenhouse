@@ -1,12 +1,13 @@
-package client;
+
+import java.rmi.Naming;
+import java.util.List;
 
 import common.Alerte;
 import common.Evenement;
+import common.Intervention;
 import common.Mesure;
 import common.Serre;
 import common.SerreRMI;
-import java.rmi.Naming;
-import java.util.List;
 
 public class Test_Client_RMI {
 
@@ -40,6 +41,22 @@ public class Test_Client_RMI {
                 for (int i = 0; i < mesures.size(); i++) {
                     System.out.println(mesures.get(i));
                 }
+            }
+
+            // --- Test des interventions ---
+            System.out.println("=== Test interventions ===");
+            Intervention a = service.creerIntervention("SERRE_01", "Verifier la ventilation");
+            Intervention b = service.creerIntervention("SERRE_01", "Verifier l'arrosage");
+
+            System.out.println("Affecter 1re : " + service.affecter(a.getId(), "Equipe A"));    // true
+            System.out.println("Affecter 2e : " + service.affecter(b.getId(), "Equipe A"));     // false : occupee
+            System.out.println("Prendre en charge : " + service.prendreEnCharge(a.getId()));   // true
+            System.out.println("Cloturer : " + service.cloturer(a.getId()));                   // true
+            System.out.println("Reaffecter 2e : " + service.affecter(b.getId(), "Equipe A"));   // true : libre
+
+            List<Intervention> interventions = service.getInterventions();
+            for (int i = 0; i < interventions.size(); i++) {
+                System.out.println(interventions.get(i));
             }
         } catch (Exception e) {
             System.out.println("Erreur client RMI : " + e.getMessage());

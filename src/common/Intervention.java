@@ -1,0 +1,27 @@
+package common;
+
+import java.io.Serializable;
+
+public class Intervention implements Serializable {
+    private int id;
+    private String serreId;
+    private String description;
+    private String equipe;
+    private String etat = "CREEE";
+
+    public Intervention(int id, String serreId, String description) {
+        this.id = id;
+        this.serreId = serreId;
+        this.description = description;
+    }
+
+    public int getId() { return id; }
+    public String getEquipe() { return equipe; }
+    public String getEtat() { return etat; }
+    public void setEquipe(String equipe) { this.equipe = equipe; }
+    public void setEtat(String etat) { this.etat = etat; }
+
+    public String toString() {
+        return id + " | " + serreId + " | " + description + " | " + equipe + " | " + etat;
+    }
+}

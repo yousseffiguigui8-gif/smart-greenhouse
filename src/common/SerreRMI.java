@@ -13,4 +13,14 @@ public interface SerreRMI extends Remote {
     List<Alerte> getAlertes() throws RemoteException;
 
     List<Evenement> getEvenements() throws RemoteException;
+
+    Intervention creerIntervention(String serreId, String description) throws RemoteException;
+
+    boolean affecter(int id, String equipe) throws RemoteException;
+
+    boolean prendreEnCharge(int id) throws RemoteException;
+
+    boolean cloturer(int id) throws RemoteException;
+
+    List<Intervention> getInterventions() throws RemoteException;
 }

@@ -1,24 +1,28 @@
 package server.rmi;
 
-import common.Alerte;
-import common.Evenement;
-import common.Mesure;
-import common.Serre;
-import common.SerreRMI;
-import server.network.GestionDonnees;
 import java.rmi.RemoteException;
 import java.rmi.server.UnicastRemoteObject;
 import java.util.ArrayList;
 import java.util.List;
 
-public class SerreRMIImpl extends UnicastRemoteObject implements SerreRMI, GestionDonnees {
+import common.Alerte;
+import common.Evenement;
+import common.Intervention;
+import common.Mesure;
+import common.Serre;
+import common.SerreRMI;
+import server.network.GestionDonnees;
+
+public class Serre_RMI_Impl extends UnicastRemoteObject implements SerreRMI, GestionDonnees {
 
     private List<Serre> serres = new ArrayList<Serre>();
     private List<Mesure> mesures = new ArrayList<Mesure>();
     private List<Evenement> evenements = new ArrayList<Evenement>();
     private List<Alerte> alertes = new ArrayList<Alerte>();
+    private List<Intervention> interventions = new ArrayList<>();
 
-    public SerreRMIImpl() throws RemoteException {
+
+    public Serre_RMI_Impl() throws RemoteException {
         super();
     }
 
@@ -51,6 +55,12 @@ public class SerreRMIImpl extends UnicastRemoteObject implements SerreRMI, Gesti
         }
         alertes.add(alerte);
     }
+
+    public synchronized Intervention creerIntervention1(String serreId, String description)throws RemoteException {
+    Intervention i = new Intervention(interventions.size() + 1, serreId, description);
+    interventions.add(i);
+    return i;
+}
 
     public synchronized void marquerInactive(String serreId) {
         changerEtat(serreId, "INACTIVE");
@@ -95,5 +105,55 @@ public class SerreRMIImpl extends UnicastRemoteObject implements SerreRMI, Gesti
 
     public synchronized List<Evenement> getEvenements() throws RemoteException {
         return new ArrayList<Evenement>(evenements);
+    }
+
+    @Override
+    public synchronized Intervention creerIntervention(String serreId, String description) throws RemoteException {
+        Intervention i = new Intervention(interventions.size() + 1, serreId, description);
+        interventions.add(i);
+        return i;
+    }
+
+    @Override
+    public synchronized boolean affecter(int id, String equipe) throws RemoteException {
+        for (Intervention i : interventions) {
+            if (equipe.equals(i.getEquipe()) && !i.getEtat().equals("CLOTUREE")) {
+                return false; // équipe déjà occupée
+            }
+        }
+        Intervention i = chercher(id, "CREEE");
+        if (i == null) return false;
+        i.setEquipe(equipe);
+        i.setEtat("AFFECTEE");
+        return true;
+    }
+
+    @Override
+    public synchronized boolean prendreEnCharge(int id) throws RemoteException {
+        return changer(id, "AFFECTEE", "EN_COURS");
+    }
+
+    @Override
+    public synchronized boolean cloturer(int id) throws RemoteException {
+        return changer(id, "EN_COURS", "CLOTUREE");
+    }
+
+    @Override
+    public synchronized List<Intervention> getInterventions() throws RemoteException {
+        return new ArrayList<>(interventions);
+    }
+
+    private Intervention chercher(int id, String etat) {
+        for (Intervention i : interventions) {
+            if (i.getId() == id && i.getEtat().equals(etat)) return i;
+        }
+        return null;
+    }
+
+    private boolean changer(int id, String avant, String apres) {
+        Intervention i = chercher(id, avant);
+        if (i == null) return false;
+        i.setEtat(apres);
+        return true;
     }
 }

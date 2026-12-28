@@ -1,10 +1,11 @@
 package server;
 
-import server.network.Config;
-import server.network.ServeurCentral;
-import server.rmi.SerreRMIImpl;
 import java.rmi.Naming;
 import java.rmi.registry.LocateRegistry;
+
+import server.network.Config;
+import server.network.ServeurCentral;
+import server.rmi.Serre_RMI_Impl;
 
 public class Serre_Serveur {
 
