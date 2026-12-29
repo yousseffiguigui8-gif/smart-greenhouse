@@ -7,7 +7,7 @@ import server.network.Config;
 import server.network.ServeurCentral;
 import server.rmi.Serre_RMI_Impl;
 
-public class Serre_Serveur {
+public class Serre_RMI_Serveur {
 
     public static void main(String[] args) {
         try {
