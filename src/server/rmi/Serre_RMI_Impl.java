@@ -67,12 +67,6 @@ public class Serre_RMI_Impl extends UnicastRemoteObject implements SerreRMI, Ges
         }
     }
 
-    public synchronized Intervention creerIntervention1(String serreId, String description)throws RemoteException {
-    Intervention i = new Intervention(interventions.size() + 1, serreId, description);
-    interventions.add(i);
-    return i;
-}
-
     public synchronized void marquerInactive(String serreId) {
         changerEtat(serreId, "INACTIVE");
     }
@@ -135,6 +129,7 @@ public class Serre_RMI_Impl extends UnicastRemoteObject implements SerreRMI, Ges
 
     @Override
     public synchronized boolean affecter(int id, String equipe) throws RemoteException {
+        if (equipe == null || equipe.isBlank()) return false; // le cas où equipe est vide
         for (Intervention i : interventions) {
             if (equipe.equals(i.getEquipe()) && !i.getEtat().equals("CLOTUREE")) {
                 return false; // équipe déjà occupée
