@@ -144,17 +144,22 @@ public class Serre_RMI_Impl extends UnicastRemoteObject implements SerreRMI, Ges
         if (i == null) return false;
         i.setEquipe(equipe);
         i.setEtat("AFFECTEE");
+        sauvegarder();
         return true;
     }
 
     @Override
     public synchronized boolean prendreEnCharge(int id) throws RemoteException {
-        return changer(id, "AFFECTEE", "EN_COURS");
+        boolean ok = changer(id, "AFFECTEE", "EN_COURS");
+        if (ok){sauvegarder();}
+        return ok;
     }
 
     @Override
     public synchronized boolean cloturer(int id) throws RemoteException {
-        return changer(id, "EN_COURS", "CLOTUREE");
+        boolean ok = changer(id, "EN_COURS", "CLOTUREE");
+        if (ok){sauvegarder();}
+        return ok;
     }
 
     @Override
