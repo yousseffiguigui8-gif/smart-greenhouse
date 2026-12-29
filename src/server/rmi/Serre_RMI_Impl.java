@@ -25,6 +25,7 @@ public class Serre_RMI_Impl extends UnicastRemoteObject implements SerreRMI, Ges
 
     public Serre_RMI_Impl() throws RemoteException {
         super();
+        charger();
     }
 
     // --- Methodes appelees par UDP / TCP ---
