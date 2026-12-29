@@ -3,6 +3,7 @@ package common;
 import java.io.Serializable;
 
 public class Intervention implements Serializable {
+    private static final long serialVersionUID = 1L;
     private int id;
     private String serreId;
     private String description;
@@ -20,6 +21,8 @@ public class Intervention implements Serializable {
     public String getEtat() { return etat; }
     public void setEquipe(String equipe) { this.equipe = equipe; }
     public void setEtat(String etat) { this.etat = etat; }
+    public String getSerreId() { return serreId; }
+    public String getDescription() { return description; }
 
     public String toString() {
         return id + " | " + serreId + " | " + description + " | " + equipe + " | " + etat;
