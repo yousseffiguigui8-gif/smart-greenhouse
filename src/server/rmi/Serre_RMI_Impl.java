@@ -173,6 +173,7 @@ public class Serre_RMI_Impl extends UnicastRemoteObject implements SerreRMI, Ges
         Intervention i = chercher(id, avant);
         if (i == null) return false;
         i.setEtat(apres);
+        sauvegarder();
         return true;
     }
         // ===== Sauvegarde dans un fichier =====
