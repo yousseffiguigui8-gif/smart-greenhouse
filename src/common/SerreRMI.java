@@ -24,5 +24,5 @@ public interface SerreRMI extends Remote {
 
     List<Intervention> getInterventions() throws RemoteException;
 
-    Utilisateur seConnecter(String login, String motDePasse) throws RemoteException;
+    String seConnecter(String login, String motDePasse) throws RemoteException;
 }
