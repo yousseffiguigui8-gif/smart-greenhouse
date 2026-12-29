@@ -1,5 +1,8 @@
 package server.network;
 
+import java.rmi.registry.LocateRegistry;
+import java.rmi.registry.Registry;
+import server.rmi.Serre_RMI_Impl;
 import java.io.IOException;
 
 public class ServeurCentral {
@@ -37,4 +40,28 @@ public class ServeurCentral {
         udp.close();
         tcp.close();
     }
+    public static void main(String[] args) {
+    try {
+        Config config = new Config();
+
+        Serre_RMI_Impl service = new Serre_RMI_Impl();
+
+        ServeurCentral serveur = new ServeurCentral(config, service);
+
+        int portRMI = config.getPortRMI();
+        String nomService = config.getRmiServiceName();
+
+        Registry registry = LocateRegistry.createRegistry(portRMI);
+
+        registry.rebind(nomService, service);
+
+        serveur.demarrer();
+
+        System.out.println("Service RMI enregistré");
+
+    } catch (Exception e) {
+        System.err.println("Erreur serveur : " + e.getMessage());
+        System.exit(1);
+    }
+}
 }
