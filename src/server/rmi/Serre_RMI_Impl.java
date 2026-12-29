@@ -49,13 +49,22 @@ public class Serre_RMI_Impl extends UnicastRemoteObject implements SerreRMI, Ges
     }
 
     public synchronized void ajouterAlerte(Alerte alerte) {
+        boolean trouvee = false;
         for (int i = 0; i < alertes.size(); i++) {
             if (alertes.get(i).getId().equals(alerte.getId())) {
                 alertes.set(i, alerte);
-                return;
+                trouvee = true;
+                break;
             }
         }
-        alertes.add(alerte);
+        if (!trouvee){alertes.add(alerte);}
+        if (alerte.isResolue()) {
+            changerEtat(alerte.getSerreId(), "ACTIVE");
+            return ;
+        } else {
+            changerEtat(alerte.getSerreId(), "EN_ALERTE");
+            return ;
+        }
     }
 
     public synchronized Intervention creerIntervention1(String serreId, String description)throws RemoteException {
@@ -108,10 +117,10 @@ public class Serre_RMI_Impl extends UnicastRemoteObject implements SerreRMI, Ges
     public synchronized List<Evenement> getEvenements() throws RemoteException {
         return new ArrayList<Evenement>(evenements);
     }
-// ======= Connection======
+// Connection
     public String seConnecter(String login, String motDePasse) throws RemoteException {
         if (login.equals("admin") && motDePasse.equals("adminJAVA")) return "ADMIN";
-        if (login.equals("tech") && motDePasse.equals("00000000")) return "TECHNICIEN";
+        if (login.equals("tech") && motDePasse.equals("techJAVA")) return "TECHNICIEN";
         System.out.println("login or password false");
         return null; // 
     }
@@ -120,6 +129,7 @@ public class Serre_RMI_Impl extends UnicastRemoteObject implements SerreRMI, Ges
     public synchronized Intervention creerIntervention(String serreId, String description) throws RemoteException {
         Intervention i = new Intervention(interventions.size() + 1, serreId, description);
         interventions.add(i);
+        sauvegarder();
         return i;
     }
 
