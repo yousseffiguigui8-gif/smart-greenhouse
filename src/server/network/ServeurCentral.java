@@ -1,7 +1,6 @@
 package server.network;
-import java.rmi.*;
+import java.rmi.Naming;
 import java.rmi.registry.LocateRegistry;
-import java.rmi.registry.Registry;
 import server.rmi.Serre_RMI_Impl;
 import java.io.IOException;
 
