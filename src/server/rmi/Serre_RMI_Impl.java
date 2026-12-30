@@ -185,7 +185,6 @@ public class Serre_RMI_Impl extends UnicastRemoteObject implements SerreRMI, Ges
         }
     }
 
-    @SuppressWarnings("unchecked")
     private void charger() {
         if (!new File("interventions.dat").exists()) return;
         try (ObjectInputStream in = new ObjectInputStream(new FileInputStream("interventions.dat"))) {
