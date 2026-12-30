@@ -16,6 +16,14 @@ public class Intervention implements Serializable {
         this.description = description;
     }
 
+    public Intervention(int id, String serreId, String description,String equipe,String etat) {
+        this.id = id;
+        this.serreId = serreId;
+        this.description = description;
+        this.etat = etat;
+        this.equipe = equipe ;
+    }
+
     public int getId() { return id; }
     public String getEquipe() { return equipe; }
     public String getEtat() { return etat; }
