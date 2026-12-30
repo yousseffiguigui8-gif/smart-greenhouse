@@ -1,5 +1,5 @@
 package server.network;
-
+import java.rmi.*;
 import java.rmi.registry.LocateRegistry;
 import java.rmi.registry.Registry;
 import server.rmi.Serre_RMI_Impl;
@@ -48,12 +48,11 @@ public class ServeurCentral {
 
         ServeurCentral serveur = new ServeurCentral(config, service);
 
-        int portRMI = config.getPortRMI();
-        String nomService = config.getRmiServiceName();
+        String URL_nomService = "rmi://localhost:1099/SerreService";
 
-        Registry registry = LocateRegistry.createRegistry(portRMI);
+        LocateRegistry.createRegistry(1099);
 
-        registry.rebind(nomService, service);
+        Naming.rebind(URL_nomService, service);
 
         serveur.demarrer();
 
